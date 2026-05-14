@@ -3,27 +3,35 @@
 namespace App\Controllers\Admin;
 
 use App\Models\GuruModel;
-
 use App\Controllers\BaseController;
 use App\Models\KehadiranModel;
 use App\Models\PresensiGuruModel;
+use App\Models\SekolahModel; // <-- Tambahan: Memanggil model Sekolah
 use CodeIgniter\I18n\Time;
 
 class DataAbsenGuru extends BaseController
 {
    protected GuruModel $guruModel;
 
-   protected PresensiGuruModel $presensiGuru;
-
    protected KehadiranModel $kehadiranModel;
+
+   protected PresensiGuruModel $presensiGuruModel;
+   
+   protected SekolahModel $sekolahModel; // <-- Tambahan
+
+   protected string $currentDate;
 
    public function __construct()
    {
+      $this->currentDate = Time::today()->toDateString();
+
       $this->guruModel = new GuruModel();
 
-      $this->presensiGuru = new PresensiGuruModel();
-
       $this->kehadiranModel = new KehadiranModel();
+
+      $this->presensiGuruModel = new PresensiGuruModel();
+      
+      $this->sekolahModel = new SekolahModel(); // <-- Inisialisasi SekolahModel
    }
 
    public function index()
@@ -43,9 +51,28 @@ class DataAbsenGuru extends BaseController
 
       $lewat = Time::parse($tanggal)->isAfter(Time::today());
 
-      $result = $this->presensiGuru->getPresensiByTanggal($tanggal);
+      $result = $this->presensiGuruModel->getPresensiByTanggal($tanggal);
+
+      // <-- PENYEMPURNAAN SUPERADMIN: Tempelkan nama sekolah ke nama guru
+      if (is_superadmin()) {
+         $semuaSekolah = $this->sekolahModel->findAll();
+         $sekolahMap = [];
+         
+         // Buat mapping ID Sekolah => Nama Sekolah
+         foreach ($semuaSekolah as $s) {
+            $sekolahMap[$s->id_sekolah] = $s->nama_sekolah;
+         }
+
+         // Tempelkan nama sekolah ke nama guru
+         foreach ($result as &$r) {
+            if (!empty($r['id_sekolah']) && isset($sekolahMap[$r['id_sekolah']])) {
+               $r['nama_guru'] = $r['nama_guru'] . ' (' . $sekolahMap[$r['id_sekolah']] . ')';
+            }
+         }
+      }
 
       $data = [
+         'tanggal' => $tanggal,
          'data' => $result,
          'listKehadiran' => $this->kehadiranModel->getAllKehadiran(),
          'lewat' => $lewat
@@ -60,7 +87,7 @@ class DataAbsenGuru extends BaseController
       $idGuru = $this->request->getVar('id_guru');
 
       $data = [
-         'presensi' => $this->presensiGuru->getPresensiById($idPresensi),
+         'presensi' => $this->presensiGuruModel->getPresensiById($idPresensi),
          'listKehadiran' => $this->kehadiranModel->getAllKehadiran(),
          'data' => $this->guruModel->getGuruById($idGuru)
       ];
@@ -78,9 +105,9 @@ class DataAbsenGuru extends BaseController
       $jamKeluar = $this->request->getVar('jam_keluar');
       $keterangan = $this->request->getVar('keterangan');
 
-      $cek = $this->presensiGuru->cekAbsen($idGuru, $tanggal);
+      $cek = $this->presensiGuruModel->cekAbsen($idGuru, $tanggal);
 
-      $result = $this->presensiGuru->updatePresensi(
+      $result = $this->presensiGuruModel->updatePresensi(
          $cek == false ? NULL : $cek,
          $idGuru,
          $tanggal,

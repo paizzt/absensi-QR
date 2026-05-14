@@ -13,32 +13,49 @@ use App\Models\KelasModel;
 use App\Models\PresensiGuruModel;
 use App\Models\SiswaModel;
 use App\Models\PresensiSiswaModel;
+use App\Models\SekolahModel; // <-- Tambahan: Memanggil model Sekolah
 
 class GenerateLaporan extends BaseController
 {
    protected SiswaModel $siswaModel;
    protected KelasModel $kelasModel;
-
    protected GuruModel $guruModel;
-
    protected PresensiSiswaModel $presensiSiswaModel;
    protected PresensiGuruModel $presensiGuruModel;
+   protected SekolahModel $sekolahModel; // <-- Tambahan
 
    public function __construct()
    {
       $this->siswaModel = new SiswaModel();
       $this->kelasModel = new KelasModel();
-
       $this->guruModel = new GuruModel();
-
       $this->presensiSiswaModel = new PresensiSiswaModel();
       $this->presensiGuruModel = new PresensiGuruModel();
+      $this->sekolahModel = new SekolahModel(); // <-- Inisialisasi SekolahModel
    }
 
    public function index()
    {
       $kelas = $this->kelasModel->getDataKelas();
       $guru = $this->guruModel->getAllGuru();
+
+      // <-- PENYEMPURNAAN SUPERADMIN: Tambahkan label nama sekolah di dropdown kelas
+      if (is_superadmin()) {
+         $semuaSekolah = $this->sekolahModel->findAll();
+         $sekolahMap = [];
+         
+         // Buat mapping ID Sekolah => Nama Sekolah
+         foreach ($semuaSekolah as $s) {
+            $sekolahMap[$s->id_sekolah] = $s->nama_sekolah;
+         }
+
+         // Tempelkan nama sekolah ke nama kelas
+         foreach ($kelas as &$k) {
+            if (!empty($k['id_sekolah']) && isset($sekolahMap[$k['id_sekolah']])) {
+               $k['kelas'] = $k['kelas'] . ' (' . $sekolahMap[$k['id_sekolah']] . ')';
+            }
+         }
+      }
 
       $siswaPerKelas = [];
 
